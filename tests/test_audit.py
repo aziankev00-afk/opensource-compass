@@ -1,30 +1,99 @@
 from opensource_compass.audit import audit_repository, markdown_report
 
-def test_empty_repo_has_zero_score(tmp_path):
+
+def make_file(root, relative, content="placeholder"):
+    target = root / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+    return target
+
+
+def test_missing_directory_raises_value_error(tmp_path):
+    try:
+        audit_repository(tmp_path / "missing")
+    except ValueError as exc:
+        assert "does not exist" in str(exc)
+    else:
+        raise AssertionError("Expected ValueError")
+
+
+def test_empty_repository_has_zero_score(tmp_path):
     report = audit_repository(tmp_path)
     assert report["score"] == 0
     assert report["checks_passed"] == 0
+    assert report["checks_total"] == 13
+    assert report["schema_version"] == "1.0"
 
-def test_complete_basic_repo_scores_all_checks(tmp_path):
-    paths = [
-        "README.md", "LICENSE", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md",
-        "SECURITY.md", "tests", ".github/workflows", ".github/ISSUE_TEMPLATE",
-        ".github/pull_request_template.md",
-    ]
-    for relative in paths:
-        target = tmp_path / relative
-        if relative.endswith(".md") or relative == "LICENSE":
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text("Installation\nUsage\nRun tests with pytest\nExample: hello", encoding="utf-8")
-        else:
-            target.mkdir(parents=True, exist_ok=True)
+
+def test_complete_repository_passes_all_checks(tmp_path):
+    make_file(tmp_path, "README.md", """# Demo
+
+## Installation
+Install the project.
+
+## Usage
+Run the project locally.
+
+## Tests
+Run tests with pytest.
+
+## Example
+A simple demonstration.
+""")
+    for name in ("LICENSE", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md"):
+        make_file(tmp_path, name)
+    make_file(tmp_path, "tests/test_demo.py", "def test_demo():\n    assert True\n")
+    make_file(tmp_path, ".github/workflows/ci.yml", "name: CI\n")
+    make_file(tmp_path, ".github/ISSUE_TEMPLATE/bug.md", "# Bug report\n")
+    make_file(tmp_path, ".github/pull_request_template.md", "# Summary\n")
     report = audit_repository(tmp_path)
     assert report["score"] == 100
-    assert report["checks_passed"] == report["checks_total"]
+    assert report["checks_passed"] == report["checks_total"] == 13
 
-def test_markdown_report_contains_score(tmp_path):
-    (tmp_path / "README.md").write_text("# Demo\n", encoding="utf-8")
+
+def test_tests_directory_without_test_file_does_not_pass(tmp_path):
+    (tmp_path / "tests").mkdir()
     report = audit_repository(tmp_path)
-    rendered = markdown_report(report)
+    check = next(item for item in report["checks"] if item["id"] == "tests")
+    assert check["passed"] is False
+
+
+def test_ci_directory_without_workflow_does_not_pass(tmp_path):
+    (tmp_path / ".github" / "workflows").mkdir(parents=True)
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "ci")
+    assert check["passed"] is False
+
+
+def test_yaml_workflow_is_detected(tmp_path):
+    make_file(tmp_path, ".github/workflows/checks.yaml", "name: checks\n")
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "ci")
+    assert check["passed"] is True
+
+
+def test_license_alternate_names_are_detected(tmp_path):
+    make_file(tmp_path, "LICENSE.md", "MIT")
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "license")
+    assert check["passed"] is True
+
+
+def test_root_pull_request_template_is_detected(tmp_path):
+    make_file(tmp_path, "PULL_REQUEST_TEMPLATE.md", "# Summary")
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "pr_template")
+    assert check["passed"] is True
+
+
+def test_markdown_report_lists_findings_and_limitations(tmp_path):
+    make_file(tmp_path, "README.md", "# Demo")
+    rendered = markdown_report(audit_repository(tmp_path))
     assert "First-contributor readiness:" in rendered
     assert "Recommended next steps" in rendered
+    assert "does not execute setup commands" in rendered
+
+
+def test_report_score_is_bounded(tmp_path):
+    report = audit_repository(tmp_path)
+    assert 0 <= report["score"] <= 100

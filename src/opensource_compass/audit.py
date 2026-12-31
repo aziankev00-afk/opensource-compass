@@ -1,99 +1,98 @@
+"""Heuristic checks for the first-contributor experience."""
 from pathlib import Path
 import re
 
-CHECKS = [
-    ("readme", "README.md", 10, "A README explains what the project does and how to start."),
-    ("license", "LICENSE", 8, "A license clarifies how others may use and contribute to the code."),
-    ("contributing", "CONTRIBUTING.md", 12, "A contribution guide explains the expected workflow."),
-    ("code_of_conduct", "CODE_OF_CONDUCT.md", 6, "A code of conduct sets expectations for a welcoming community."),
-    ("security", "SECURITY.md", 6, "A security policy explains how to report vulnerabilities responsibly."),
-    ("tests", "tests", 10, "A test suite helps contributors check that changes work."),
-    ("ci", ".github/workflows", 8, "Continuous integration can catch problems before changes are merged."),
-    ("issue_templates", ".github/ISSUE_TEMPLATE", 6, "Issue templates help people report problems clearly."),
-    ("pr_template", ".github/pull_request_template.md", 5, "A pull request template tells contributors what information to include."),
-]
+_CHECKS = (
+    ("readme", 10, "Add a README explaining the project."),
+    ("license", 8, "Add a license file."),
+    ("contributing", 10, "Explain the contribution workflow in CONTRIBUTING.md."),
+    ("code_of_conduct", 5, "Set community expectations in CODE_OF_CONDUCT.md."),
+    ("security", 5, "Explain private vulnerability reporting in SECURITY.md."),
+    ("tests", 10, "Add discoverable test files."),
+    ("ci", 8, "Add a YAML workflow under .github/workflows."),
+    ("issue_templates", 5, "Add one or more issue templates."),
+    ("pr_template", 4, "Add a pull request template."),
+)
+_PATTERNS = ("test_*.py", "*_test.py", "test*.js", "*.test.js", "*.spec.js", "*.test.ts", "*.spec.ts")
 
-def _exists(root: Path, relative: str) -> bool:
-    return (root / relative).exists()
+def _has_tests(root):
+    for folder in (root / "tests", root / "test", root / "__tests__"):
+        if folder.is_dir():
+            for pattern in _PATTERNS:
+                if any(p.is_file() for p in folder.rglob(pattern)):
+                    return True
+    return any((root / pattern).is_file() for pattern in _PATTERNS)
 
-def _readme_checks(root: Path):
+def _readme_checks(root):
     path = root / "README.md"
-    if not path.is_file():
-        return [
-            ("setup_instructions", False, 8, "Add clear installation or setup instructions."),
-            ("run_instructions", False, 8, "Explain how a new contributor can run the project."),
-            ("test_instructions", False, 8, "Document the exact command contributors should use to run tests."),
-            ("examples", False, 5, "Add a small working example or usage demonstration."),
-        ]
-    content = path.read_text(encoding="utf-8", errors="replace")
+    try:
+        content = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+    except OSError:
+        content = ""
     lower = content.lower()
-    setup = any(word in lower for word in ("installation", "install", "getting started", "setup", "quickstart"))
-    run = any(word in lower for word in ("usage", "run", "quickstart", "getting started", "example"))
-    tests = bool(re.search(r"(pytest|npm test|pnpm test|yarn test|cargo test|go test|make test)", lower))
-    examples = "```" in content or "example" in lower or "demo" in lower
     return [
-        ("setup_instructions", setup, 8, "Document prerequisites and installation steps."),
-        ("run_instructions", run, 8, "Show how to run the project locally."),
-        ("test_instructions", tests, 8, "Include the actual test command, such as `pytest` or `npm test`."),
-        ("examples", examples, 5, "Add a copy-pasteable example or link to a working demo."),
+        ("setup_instructions", bool(re.search(r"\b(installation|install|getting started|setup|quickstart|requirements)\b", lower)), 8, "Document setup and installation."),
+        ("run_instructions", bool(re.search(r"^#{1,6}\s+.*\b(usage|running|getting started)\b", lower, re.M)) or "run the project" in lower, 7, "Explain how to run the project."),
+        ("test_instructions", bool(re.search(r"\b(pytest|python -m unittest|npm test|pnpm test|yarn test|cargo test|go test|make test)\b", lower)), 8, "Document the test command."),
+        ("examples", bool(re.search(r"\b(example|demo|demonstration)\b", lower)) or chr(96) * 3 in content, 5, "Include a copy-pasteable example."),
     ]
 
-def audit_repository(path: str | Path) -> dict:
+def audit_repository(path):
+    """Inspect local files only; never execute repository code or make network requests."""
     root = Path(path).expanduser().resolve()
     if not root.exists() or not root.is_dir():
         raise ValueError(f"Repository directory does not exist: {root}")
-
-    results = []
-    for key, relative, weight, explanation in CHECKS:
-        passed = _exists(root, relative)
-        results.append({
-            "id": key, "passed": passed, "weight": weight,
-            "detail": f"Found {relative}" if passed else f"Missing {relative}",
-            "recommendation": explanation,
-        })
-
-    results.extend({
-        "id": key, "passed": passed, "weight": weight,
-        "detail": "README contains a likely instruction" if passed else "README instruction not detected",
-        "recommendation": recommendation,
-    } for key, passed, weight, recommendation in _readme_checks(root))
-
-    total = sum(item["weight"] for item in results)
-    earned = sum(item["weight"] for item in results if item["passed"])
-    score = round(earned / total * 100) if total else 0
-    return {
-        "project": root.name,
-        "path": str(root),
-        "score": score,
-        "checks_passed": sum(item["passed"] for item in results),
-        "checks_total": len(results),
-        "checks": results,
-        "notice": "This is an onboarding signal, not a security certification or a judgment of project quality.",
+    workflows = root / ".github" / "workflows"
+    issue_dir = root / ".github" / "ISSUE_TEMPLATE"
+    detected = {
+        "readme": (root / "README.md").is_file(),
+        "license": any((root / n).is_file() for n in ("LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING")),
+        "contributing": (root / "CONTRIBUTING.md").is_file(),
+        "code_of_conduct": any((root / n).is_file() for n in ("CODE_OF_CONDUCT.md", "CODE_OF_CONDUCT.txt")),
+        "security": (root / "SECURITY.md").is_file(),
+        "tests": _has_tests(root),
+        "ci": workflows.is_dir() and any(p.is_file() and p.suffix.lower() in {".yml", ".yaml"} for p in workflows.iterdir()),
+        "issue_templates": (root / ".github" / "ISSUE_TEMPLATE.md").is_file() or (issue_dir.is_dir() and any(p.is_file() for p in issue_dir.iterdir())),
+        "pr_template": any((root / n).is_file() for n in (".github/pull_request_template.md", ".github/PULL_REQUEST_TEMPLATE.md", "PULL_REQUEST_TEMPLATE.md")),
     }
+    checks = []
+    recommendations = {key: rec for key, _, rec in _CHECKS}
+    for key, weight, _ in _CHECKS:
+        passed = detected[key]
+        checks.append({"id": key, "passed": passed, "weight": weight,
+                       "detail": "Detected expected file or configuration." if passed else "Expected file or configuration not detected.",
+                       "recommendation": recommendations[key]})
+    for key, passed, weight, recommendation in _readme_checks(root):
+        checks.append({"id": key, "passed": passed, "weight": weight,
+                       "detail": "Likely instruction detected in README." if passed else "Instruction not detected in README.",
+                       "recommendation": recommendation})
+    total = sum(x["weight"] for x in checks)
+    earned = sum(x["weight"] for x in checks if x["passed"])
+    return {"schema_version": "1.0", "project": root.name, "path": str(root),
+            "score": round(earned / total * 100) if total else 0,
+            "checks_passed": sum(x["passed"] for x in checks), "checks_total": len(checks),
+            "checks": checks,
+            "notice": "Heuristic onboarding signals only; not a security certification, code-quality rating, or guarantee that instructions work."}
 
-def markdown_report(report: dict) -> str:
-    lines = [
-        f"# OpenSource Compass report: {report['project']}",
-        "",
-        f"**First-contributor readiness: {report['score']}/100**",
-        f"**Checks passed:** {report['checks_passed']}/{report['checks_total']}",
-        "",
-        "> " + report["notice"],
-        "",
-        "## Findings",
-        "",
-        "| Status | Check | Finding |",
-        "|---|---|---|",
-    ]
+def markdown_report(report):
+    """Render an audit report as Markdown."""
+    lines = [f"# OpenSource Compass report: {report['project']}", "",
+             f"**First-contributor readiness: {report['score']}/100**",
+             f"**Checks passed:** {report['checks_passed']}/{report['checks_total']}", "",
+             "> " + report["notice"], "", "## Findings", "",
+             "| Status | Check | Weight | Finding |", "|---|---|---:|---|"]
     for item in report["checks"]:
         status = "PASS" if item["passed"] else "ACTION"
-        lines.append(f"| {status} | `{item['id']}` | {item['detail']} |")
+        detail = item["detail"].replace("|", "\\|")
+        lines.append(f"| {status} | {item['id']} | {item['weight']} | {detail} |")
     lines += ["", "## Recommended next steps", ""]
     missing = [x for x in report["checks"] if not x["passed"]]
     if not missing:
-        lines.append("No missing checks were detected by this version.")
-    else:
-        for index, item in enumerate(missing, 1):
-            lines.append(f"{index}. **{item['id']}** — {item['recommendation']}")
-    lines += ["", "## Methodology", "", "The score is a transparent weighted checklist of repository files and common README instructions. It does not execute setup commands, validate code correctness, or certify security."]
-    return "\n".join(lines) + "\n"
+        lines.append("No missing signals were detected by this version.")
+    for index, item in enumerate(missing, 1):
+        lines.append(f"{index}. **{item['id']}** — {item['recommendation']}")
+    lines += ["", "## Limitations", "",
+              "Checks detect file names and common README wording, not content quality. "
+              "The tool does not execute setup commands, install dependencies, validate links, "
+              "inspect code correctness, or certify security.", ""]
+    return "\n".join(lines)
