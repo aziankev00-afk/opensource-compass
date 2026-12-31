@@ -42,10 +42,10 @@ def _readme_checks(root):
         content = ""
     lower = content.lower()
     return [
-        ("setup_instructions", bool(re.search(r"\\b(installation|install|getting started|setup|quickstart|requirements)\\b", lower)), 8, "Document setup and installation."),
-        ("run_instructions", bool(re.search(r"^#{1,6}\\s+.*\\b(usage|running|getting started)\\b", lower, re.M)) or "run the project" in lower, 7, "Explain how to run the project."),
-        ("test_instructions", bool(re.search(r"\\b(pytest|python -m unittest|npm test|pnpm test|yarn test|cargo test|go test|make test)\\b", lower)), 8, "Document the test command."),
-        ("examples", bool(re.search(r"\\b(example|demo|demonstration)\\b", lower)) or chr(96) * 3 in content, 5, "Include a copy-pasteable example."),
+        ("setup_instructions", bool(re.search(r"\b(installation|install|getting started|setup|quickstart|requirements)\b", lower)), 8, "Document setup and installation."),
+        ("run_instructions", bool(re.search(r"^#{1,6}\s+.*\b(usage|running|getting started)\b", lower, re.M)) or "run the project" in lower, 7, "Explain how to run the project."),
+        ("test_instructions", bool(re.search(r"\b(pytest|python -m unittest|npm test|pnpm test|yarn test|cargo test|go test|make test)\b", lower)), 8, "Document the test command."),
+        ("examples", bool(re.search(r"\b(example|demo|demonstration)\b", lower)) or chr(96) * 3 in content, 5, "Include a copy-pasteable example."),
     ]
 
 
@@ -108,4 +108,4 @@ def markdown_report(report):
               "Checks detect file names and common README wording, not content quality. "
               "The tool does not execute setup commands, install dependencies, validate links, "
               "inspect code correctness, or certify security.", ""]
-    return "\\n".join(lines)
+    return "\n".join(lines)
