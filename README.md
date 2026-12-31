@@ -33,7 +33,7 @@ Early prototype (0.1.0). The checks are heuristic and should be treated as guida
 
 ```bash
 git clone https://github.com/aziankev00-afk/opensource-compass..git
-cd opensource-compass
+cd 'opensource-compass.'
 python -m venv .venv
 ```
 
