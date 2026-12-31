@@ -36,3 +36,12 @@ A passing check means only that the tool detected a file or text pattern. It doe
 - No code is executed and no external service is queried.
 
 The score is not a security assessment, code-quality grade, popularity metric, or prediction of project success. Do not use it as the sole basis for comparing projects.
+
+
+## Test-file discovery
+
+The tests check looks for common test-file naming conventions in conventional test directories
+such as `tests/`, `test/`, `__tests__/`, `spec/`, and Java-style `src/test/` locations.
+It recognizes common filename patterns for Python, JavaScript/TypeScript, Go, Java, Ruby,
+PHP, and C#. This is a filename-based heuristic: it does not prove that a test is valid,
+discoverable by a test runner, or passing.
