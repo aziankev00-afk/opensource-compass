@@ -207,3 +207,18 @@ def test_csharp_test_file_is_detected(tmp_path):
     report = audit_repository(tmp_path)
     check = next(item for item in report["checks"] if item["id"] == "tests")
     assert check["passed"] is True
+
+
+
+def test_nested_go_package_test_file_is_detected(tmp_path):
+    make_file(tmp_path, "internal/handler/handler_test.go", "package handler\\n")
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "tests")
+    assert check["passed"] is True
+
+
+def test_php_test_file_is_detected(tmp_path):
+    make_file(tmp_path, "tests/ExampleTest.php", "<?php\\n")
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "tests")
+    assert check["passed"] is True
