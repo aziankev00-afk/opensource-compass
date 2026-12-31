@@ -13,7 +13,15 @@ _CHECKS = (
     ("issue_templates", 5, "Add one or more issue templates."),
     ("pr_template", 4, "Add a pull request template."),
 )
-_PATTERNS = ("test_*.py", "*_test.py", "test*.js", "*.test.js", "*.spec.js", "*.test.ts", "*.spec.ts")
+_PATTERNS = (
+    "test*.py", "*_test.py",
+    "test*.js", "*.test.js", "*.spec.js", "*.test.jsx", "*.spec.jsx",
+    "*.test.ts", "*.spec.ts", "*.test.tsx", "*.spec.tsx",
+    "*.test.mjs", "*.spec.mjs", "*.test.cjs", "*.spec.cjs",
+    "*_test.go", "*Test.java", "*Tests.java", "*_spec.rb", "*Test.php",
+    "*Test.cs", "*Tests.cs",
+)
+_TEST_DIRECTORIES = ("tests", "test", "__tests__", "spec", "src/test", "src/test/java", "src/test/kotlin")
 _README_NAMES = ("README.md", "README.rst", "README.txt")
 _CONTRIBUTING_NAMES = ("CONTRIBUTING.md", "CONTRIBUTING.rst", "CONTRIBUTING.txt")
 _CODE_OF_CONDUCT_NAMES = ("CODE_OF_CONDUCT.md", "CODE_OF_CONDUCT.rst", "CODE_OF_CONDUCT.txt")
@@ -48,7 +56,8 @@ def _has_rst_heading(content, headings):
 
 
 def _has_tests(root):
-    for folder in (root / "tests", root / "test", root / "__tests__"):
+    for folder_name in _TEST_DIRECTORIES:
+        folder = root / folder_name
         if folder.is_dir():
             for pattern in _PATTERNS:
                 if any(p.is_file() for p in folder.rglob(pattern)):
