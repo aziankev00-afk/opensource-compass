@@ -171,3 +171,54 @@ def test_root_community_files_take_precedence_over_github_directory(tmp_path):
     from opensource_compass.audit import _first_existing_file, _CONTRIBUTING_NAMES
 
     assert _first_existing_file(tmp_path, _CONTRIBUTING_NAMES, (".", ".github")) == tmp_path / "CONTRIBUTING.md"
+
+
+
+def test_python_test_filename_without_underscore_is_detected(tmp_path):
+    make_file(tmp_path, "testapp.py", "def test_app():\\n    assert True\\n")
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "tests")
+    assert check["passed"] is True
+
+
+def test_go_test_file_is_detected(tmp_path):
+    make_file(tmp_path, "main_test.go", "package main\\n")
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "tests")
+    assert check["passed"] is True
+
+
+def test_java_test_file_in_conventional_directory_is_detected(tmp_path):
+    make_file(tmp_path, "src/test/java/AppTest.java", "class AppTest {}\\n")
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "tests")
+    assert check["passed"] is True
+
+
+def test_ruby_spec_file_is_detected(tmp_path):
+    make_file(tmp_path, "spec/app_spec.rb", "describe App do; end\\n")
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "tests")
+    assert check["passed"] is True
+
+
+def test_csharp_test_file_is_detected(tmp_path):
+    make_file(tmp_path, "tests/AppTests.cs", "class AppTests {}\\n")
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "tests")
+    assert check["passed"] is True
+
+
+
+def test_nested_go_package_test_file_is_detected(tmp_path):
+    make_file(tmp_path, "internal/handler/handler_test.go", "package handler\\n")
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "tests")
+    assert check["passed"] is True
+
+
+def test_php_test_file_is_detected(tmp_path):
+    make_file(tmp_path, "tests/ExampleTest.php", "<?php\\n")
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "tests")
+    assert check["passed"] is True

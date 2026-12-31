@@ -19,7 +19,7 @@ OpenSource Compass makes some discoverability gaps visible. It is designed to co
 - Audits a local repository without a GitHub account, API token, or network access.
 - Checks common community and contributor files.
 - Looks for likely setup, usage, test, and example instructions in the README.
-- Detects test files and YAML-based CI workflow files rather than merely checking whether folders exist.
+- Detects common test-file conventions for Python, JavaScript/TypeScript, Go, Java, Ruby, PHP, and C#, plus YAML-based CI workflows.
 - Produces text, Markdown, and JSON reports.
 - Uses a weighted checklist with visible findings and recommendations.
 - Does not execute code from the audited repository or install its dependencies.
