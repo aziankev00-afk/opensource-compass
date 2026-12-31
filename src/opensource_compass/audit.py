@@ -63,7 +63,7 @@ def _has_tests(root):
             for pattern in _PATTERNS:
                 if any(p.is_file() for p in folder.rglob(pattern)):
                     return True
-    if any((root / pattern).is_file() for pattern in _PATTERNS):
+    if any(path.is_file() for pattern in _PATTERNS for path in root.glob(pattern)):
         return True
     # Go test files commonly live beside package source in nested directories.
     ignored = {".git", ".venv", "venv", "node_modules", "vendor", "build", "dist", "__pycache__"}
