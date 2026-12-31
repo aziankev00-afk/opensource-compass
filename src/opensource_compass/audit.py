@@ -14,6 +14,16 @@ _CHECKS = (
     ("pr_template", 4, "Add a pull request template."),
 )
 _PATTERNS = ("test_*.py", "*_test.py", "test*.js", "*.test.js", "*.spec.js", "*.test.ts", "*.spec.ts")
+_README_NAMES = ("README.md", "README.rst", "README.txt")
+_CONTRIBUTING_NAMES = ("CONTRIBUTING.md", "CONTRIBUTING.rst", "CONTRIBUTING.txt")
+_CODE_OF_CONDUCT_NAMES = ("CODE_OF_CONDUCT.md", "CODE_OF_CONDUCT.rst", "CODE_OF_CONDUCT.txt")
+_SECURITY_NAMES = ("SECURITY.md", "SECURITY.rst", "SECURITY.txt")
+
+
+def _first_existing_file(root, names):
+    """Return the first matching regular file from a list of conventional names."""
+    return next((root / name for name in names if (root / name).is_file()), None)
+
 
 def _has_tests(root):
     for folder in (root / "tests", root / "test", root / "__tests__"):
@@ -23,19 +33,21 @@ def _has_tests(root):
                     return True
     return any((root / pattern).is_file() for pattern in _PATTERNS)
 
+
 def _readme_checks(root):
-    path = root / "README.md"
+    path = _first_existing_file(root, _README_NAMES)
     try:
-        content = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+        content = path.read_text(encoding="utf-8", errors="replace") if path else ""
     except OSError:
         content = ""
     lower = content.lower()
     return [
-        ("setup_instructions", bool(re.search(r"\b(installation|install|getting started|setup|quickstart|requirements)\b", lower)), 8, "Document setup and installation."),
-        ("run_instructions", bool(re.search(r"^#{1,6}\s+.*\b(usage|running|getting started)\b", lower, re.M)) or "run the project" in lower, 7, "Explain how to run the project."),
-        ("test_instructions", bool(re.search(r"\b(pytest|python -m unittest|npm test|pnpm test|yarn test|cargo test|go test|make test)\b", lower)), 8, "Document the test command."),
-        ("examples", bool(re.search(r"\b(example|demo|demonstration)\b", lower)) or chr(96) * 3 in content, 5, "Include a copy-pasteable example."),
+        ("setup_instructions", bool(re.search(r"\\b(installation|install|getting started|setup|quickstart|requirements)\\b", lower)), 8, "Document setup and installation."),
+        ("run_instructions", bool(re.search(r"^#{1,6}\\s+.*\\b(usage|running|getting started)\\b", lower, re.M)) or "run the project" in lower, 7, "Explain how to run the project."),
+        ("test_instructions", bool(re.search(r"\\b(pytest|python -m unittest|npm test|pnpm test|yarn test|cargo test|go test|make test)\\b", lower)), 8, "Document the test command."),
+        ("examples", bool(re.search(r"\\b(example|demo|demonstration)\\b", lower)) or chr(96) * 3 in content, 5, "Include a copy-pasteable example."),
     ]
+
 
 def audit_repository(path):
     """Inspect local files only; never execute repository code or make network requests."""
@@ -45,11 +57,11 @@ def audit_repository(path):
     workflows = root / ".github" / "workflows"
     issue_dir = root / ".github" / "ISSUE_TEMPLATE"
     detected = {
-        "readme": (root / "README.md").is_file(),
+        "readme": _first_existing_file(root, _README_NAMES) is not None,
         "license": any((root / n).is_file() for n in ("LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING")),
-        "contributing": (root / "CONTRIBUTING.md").is_file(),
-        "code_of_conduct": any((root / n).is_file() for n in ("CODE_OF_CONDUCT.md", "CODE_OF_CONDUCT.txt")),
-        "security": (root / "SECURITY.md").is_file(),
+        "contributing": _first_existing_file(root, _CONTRIBUTING_NAMES) is not None,
+        "code_of_conduct": _first_existing_file(root, _CODE_OF_CONDUCT_NAMES) is not None,
+        "security": _first_existing_file(root, _SECURITY_NAMES) is not None,
         "tests": _has_tests(root),
         "ci": workflows.is_dir() and any(p.is_file() and p.suffix.lower() in {".yml", ".yaml"} for p in workflows.iterdir()),
         "issue_templates": (root / ".github" / "ISSUE_TEMPLATE.md").is_file() or (issue_dir.is_dir() and any(p.is_file() for p in issue_dir.iterdir())),
@@ -74,6 +86,7 @@ def audit_repository(path):
             "checks": checks,
             "notice": "Heuristic onboarding signals only; not a security certification, code-quality rating, or guarantee that instructions work."}
 
+
 def markdown_report(report):
     """Render an audit report as Markdown."""
     lines = [f"# OpenSource Compass report: {report['project']}", "",
@@ -95,4 +108,4 @@ def markdown_report(report):
               "Checks detect file names and common README wording, not content quality. "
               "The tool does not execute setup commands, install dependencies, validate links, "
               "inspect code correctness, or certify security.", ""]
-    return "\n".join(lines)
+    return "\\n".join(lines)
