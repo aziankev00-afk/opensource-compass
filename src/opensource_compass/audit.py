@@ -1,4 +1,5 @@
 """Heuristic checks for the first-contributor experience."""
+from fnmatch import fnmatchcase
 from pathlib import Path
 import os
 import re
@@ -23,6 +24,11 @@ _PATTERNS = (
     "*Test.cs", "*Tests.cs",
 )
 _TEST_DIRECTORIES = ("tests", "test", "__tests__", "spec", "src/test", "src/test/java", "src/test/kotlin")
+_IGNORED_DIRECTORIES = {
+    ".git", ".venv", "venv", "node_modules", "vendor", "build", "dist",
+    "__pycache__", ".tox", ".nox", ".pytest_cache", ".mypy_cache",
+    ".ruff_cache", ".next", ".nuxt", "coverage", "target", ".terraform",
+}
 _README_NAMES = ("README.md", "README.rst", "README.txt")
 _CONTRIBUTING_NAMES = ("CONTRIBUTING.md", "CONTRIBUTING.rst", "CONTRIBUTING.txt")
 _CODE_OF_CONDUCT_NAMES = ("CODE_OF_CONDUCT.md", "CODE_OF_CONDUCT.rst", "CODE_OF_CONDUCT.txt")
@@ -57,20 +63,25 @@ def _has_rst_heading(content, headings):
 
 
 def _has_tests(root):
-    for folder_name in _TEST_DIRECTORIES:
-        folder = root / folder_name
-        if folder.is_dir():
-            for pattern in _PATTERNS:
-                if any(p.is_file() for p in folder.rglob(pattern)):
-                    return True
-    if any(path.is_file() for pattern in _PATTERNS for path in root.glob(pattern)):
-        return True
-    # Go test files commonly live beside package source in nested directories.
-    ignored = {".git", ".venv", "venv", "node_modules", "vendor", "build", "dist", "__pycache__"}
-    for current, directories, filenames in os.walk(root):
-        directories[:] = [name for name in directories if name not in ignored]
-        if any(name.endswith("_test.go") for name in filenames):
-            return True
+    """Find conventional test filenames without descending into generated or dependency trees."""
+    test_directory_parts = tuple(tuple(Path(name).parts) for name in _TEST_DIRECTORIES)
+    for current, directories, filenames in os.walk(root, topdown=True, followlinks=False):
+        directories[:] = [
+            name for name in directories
+            if name not in _IGNORED_DIRECTORIES
+        ]
+        relative_parts = Path(current).relative_to(root).parts
+        in_test_directory = any(
+            relative_parts[:len(parts)] == parts
+            for parts in test_directory_parts
+        )
+        for filename in filenames:
+            if filename.endswith("_test.go"):
+                return True
+            if (not relative_parts or in_test_directory) and any(
+                fnmatchcase(filename, pattern) for pattern in _PATTERNS
+            ):
+                return True
     return False
 
 
