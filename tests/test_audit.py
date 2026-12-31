@@ -130,7 +130,7 @@ A small demonstration.
 
 
 def test_markdown_readme_takes_precedence_over_restructuredtext(tmp_path):
-    make_file(tmp_path, "README.md", "# Demo\\n\\n## Usage\\nRun the project.")
+    make_file(tmp_path, "README.md", "# Demo\n\n## Usage\nRun the project.")
     make_file(tmp_path, "README.rst", "Other README")
     report = audit_repository(tmp_path)
     checks = {item["id"]: item["passed"] for item in report["checks"]}
