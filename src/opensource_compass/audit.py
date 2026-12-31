@@ -1,5 +1,6 @@
 """Heuristic checks for the first-contributor experience."""
 from pathlib import Path
+import os
 import re
 
 _CHECKS = (
@@ -62,7 +63,15 @@ def _has_tests(root):
             for pattern in _PATTERNS:
                 if any(p.is_file() for p in folder.rglob(pattern)):
                     return True
-    return any((root / pattern).is_file() for pattern in _PATTERNS)
+    if any((root / pattern).is_file() for pattern in _PATTERNS):
+        return True
+    # Go test files commonly live beside package source in nested directories.
+    ignored = {".git", ".venv", "venv", "node_modules", "vendor", "build", "dist", "__pycache__"}
+    for current, directories, filenames in os.walk(root):
+        directories[:] = [name for name in directories if name not in ignored]
+        if any(name.endswith("_test.go") for name in filenames):
+            return True
+    return False
 
 
 def _readme_checks(root):
