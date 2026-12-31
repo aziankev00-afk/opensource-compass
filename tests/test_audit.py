@@ -99,7 +99,6 @@ def test_report_score_is_bounded(tmp_path):
     assert 0 <= report["score"] <= 100
 
 
-
 def test_restructuredtext_readme_and_community_files_are_detected(tmp_path):
     make_file(tmp_path, "README.rst", """Demo
 ====
@@ -173,52 +172,66 @@ def test_root_community_files_take_precedence_over_github_directory(tmp_path):
     assert _first_existing_file(tmp_path, _CONTRIBUTING_NAMES, (".", ".github")) == tmp_path / "CONTRIBUTING.md"
 
 
-
 def test_python_test_filename_without_underscore_is_detected(tmp_path):
-    make_file(tmp_path, "testapp.py", "def test_app():\\n    assert True\\n")
+    make_file(tmp_path, "testapp.py", "def test_app():\n    assert True\n")
     report = audit_repository(tmp_path)
     check = next(item for item in report["checks"] if item["id"] == "tests")
     assert check["passed"] is True
 
 
 def test_go_test_file_is_detected(tmp_path):
-    make_file(tmp_path, "main_test.go", "package main\\n")
+    make_file(tmp_path, "main_test.go", "package main\n")
     report = audit_repository(tmp_path)
     check = next(item for item in report["checks"] if item["id"] == "tests")
     assert check["passed"] is True
 
 
 def test_java_test_file_in_conventional_directory_is_detected(tmp_path):
-    make_file(tmp_path, "src/test/java/AppTest.java", "class AppTest {}\\n")
+    make_file(tmp_path, "src/test/java/AppTest.java", "class AppTest {}\n")
     report = audit_repository(tmp_path)
     check = next(item for item in report["checks"] if item["id"] == "tests")
     assert check["passed"] is True
 
 
 def test_ruby_spec_file_is_detected(tmp_path):
-    make_file(tmp_path, "spec/app_spec.rb", "describe App do; end\\n")
+    make_file(tmp_path, "spec/app_spec.rb", "describe App do; end\n")
     report = audit_repository(tmp_path)
     check = next(item for item in report["checks"] if item["id"] == "tests")
     assert check["passed"] is True
 
 
 def test_csharp_test_file_is_detected(tmp_path):
-    make_file(tmp_path, "tests/AppTests.cs", "class AppTests {}\\n")
+    make_file(tmp_path, "tests/AppTests.cs", "class AppTests {}\n")
     report = audit_repository(tmp_path)
     check = next(item for item in report["checks"] if item["id"] == "tests")
     assert check["passed"] is True
 
 
-
 def test_nested_go_package_test_file_is_detected(tmp_path):
-    make_file(tmp_path, "internal/handler/handler_test.go", "package handler\\n")
+    make_file(tmp_path, "internal/handler/handler_test.go", "package handler\n")
     report = audit_repository(tmp_path)
     check = next(item for item in report["checks"] if item["id"] == "tests")
     assert check["passed"] is True
 
 
 def test_php_test_file_is_detected(tmp_path):
-    make_file(tmp_path, "tests/ExampleTest.php", "<?php\\n")
+    make_file(tmp_path, "tests/ExampleTest.php", "<?php\n")
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "tests")
+    assert check["passed"] is True
+
+
+def test_dependency_and_generated_directories_are_ignored_for_test_discovery(tmp_path):
+    make_file(tmp_path, "tests/node_modules/example/example.test.js")
+    make_file(tmp_path, "tests/dist/generated.test.js")
+    make_file(tmp_path, "src/.pytest_cache/test_fake.py")
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "tests")
+    assert check["passed"] is False
+
+
+def test_test_files_inside_normal_nested_test_directory_are_detected(tmp_path):
+    make_file(tmp_path, "tests/unit/components/button.test.tsx")
     report = audit_repository(tmp_path)
     check = next(item for item in report["checks"] if item["id"] == "tests")
     assert check["passed"] is True
