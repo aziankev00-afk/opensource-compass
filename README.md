@@ -33,8 +33,8 @@ OpenSource Compass makes some discoverability gaps visible. It is designed to co
 Clone the repository:
 
 ```bash
-git clone https://github.com/aziankev00-afk/opensource-compass..git
-cd 'opensource-compass.'
+git clone https://github.com/aziankev00-afk/opensource-compass.git
+cd opensource-compass
 python -m venv .venv
 ```
 
