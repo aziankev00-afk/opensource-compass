@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "opensource-compass"
-version = "0.1.0"
+version = "0.2.0"
 description = "Audit the first-contributor experience in open-source repositories."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,12 +12,17 @@ license = { file = "LICENSE" }
 authors = [{ name = "OpenSource Compass contributors" }]
 keywords = ["open-source", "maintainers", "onboarding", "developer-tools"]
 classifiers = [
+  "Development Status :: 3 - Alpha",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
   "License :: OSI Approved :: MIT License",
   "Environment :: Console",
+  "Topic :: Software Development",
 ]
 dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
 
 [project.scripts]
 opensource-compass = "opensource_compass.cli:main"
@@ -28,3 +33,4 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+addopts = "-ra"
