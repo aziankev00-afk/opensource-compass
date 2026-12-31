@@ -135,3 +135,39 @@ def test_markdown_readme_takes_precedence_over_restructuredtext(tmp_path):
     report = audit_repository(tmp_path)
     checks = {item["id"]: item["passed"] for item in report["checks"]}
     assert checks["run_instructions"] is True
+
+
+def test_restructuredtext_usage_section_is_detected(tmp_path):
+    make_file(tmp_path, "README.rst", """Demo
+====
+
+Usage
+-----
+
+Execute the command from your terminal.
+""")
+    report = audit_repository(tmp_path)
+    check = next(item for item in report["checks"] if item["id"] == "run_instructions")
+    assert check["passed"] is True
+
+
+def test_github_directory_community_files_are_detected(tmp_path):
+    for name in (
+        ".github/CONTRIBUTING.md",
+        ".github/CODE_OF_CONDUCT.md",
+        ".github/SECURITY.md",
+    ):
+        make_file(tmp_path, name)
+    report = audit_repository(tmp_path)
+    checks = {item["id"]: item["passed"] for item in report["checks"]}
+    assert checks["contributing"] is True
+    assert checks["code_of_conduct"] is True
+    assert checks["security"] is True
+
+
+def test_root_community_files_take_precedence_over_github_directory(tmp_path):
+    make_file(tmp_path, "CONTRIBUTING.md", "root")
+    make_file(tmp_path, ".github/CONTRIBUTING.md", "github")
+    from opensource_compass.audit import _first_existing_file, _CONTRIBUTING_NAMES
+
+    assert _first_existing_file(tmp_path, _CONTRIBUTING_NAMES, (".", ".github")) == tmp_path / "CONTRIBUTING.md"

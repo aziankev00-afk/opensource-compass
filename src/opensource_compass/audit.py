@@ -20,9 +20,31 @@ _CODE_OF_CONDUCT_NAMES = ("CODE_OF_CONDUCT.md", "CODE_OF_CONDUCT.rst", "CODE_OF_
 _SECURITY_NAMES = ("SECURITY.md", "SECURITY.rst", "SECURITY.txt")
 
 
-def _first_existing_file(root, names):
-    """Return the first matching regular file from a list of conventional names."""
-    return next((root / name for name in names if (root / name).is_file()), None)
+def _first_existing_file(root, names, directories=(".",)):
+    """Return the first matching regular file from conventional locations."""
+    return next(
+        (root / directory / name
+         for directory in directories
+         for name in names
+         if (root / directory / name).is_file()),
+        None,
+    )
+
+
+def _has_rst_heading(content, headings):
+    """Return whether content contains a conventional reStructuredText section."""
+    lines = content.splitlines()
+    for title, underline in zip(lines, lines[1:]):
+        normalized_title = title.strip().lower()
+        marker = underline.strip()
+        if (
+            normalized_title in headings
+            and len(marker) >= max(3, len(normalized_title))
+            and len(set(marker)) == 1
+            and marker[0] in ["=", "-", "~", "^", '"', "'", ":", "+", "#", "*"]
+        ):
+            return True
+    return False
 
 
 def _has_tests(root):
@@ -43,7 +65,7 @@ def _readme_checks(root):
     lower = content.lower()
     return [
         ("setup_instructions", bool(re.search(r"\b(installation|install|getting started|setup|quickstart|requirements)\b", lower)), 8, "Document setup and installation."),
-        ("run_instructions", bool(re.search(r"^#{1,6}\s+.*\b(usage|running|getting started)\b", lower, re.M)) or "run the project" in lower, 7, "Explain how to run the project."),
+        ("run_instructions", bool(re.search(r"^#{1,6}\s+.*\b(usage|running|getting started)\b", lower, re.M)) or _has_rst_heading(content, {"usage", "running", "getting started"}) or "run the project" in lower, 7, "Explain how to run the project."),
         ("test_instructions", bool(re.search(r"\b(pytest|python -m unittest|npm test|pnpm test|yarn test|cargo test|go test|make test)\b", lower)), 8, "Document the test command."),
         ("examples", bool(re.search(r"\b(example|demo|demonstration)\b", lower)) or chr(96) * 3 in content, 5, "Include a copy-pasteable example."),
     ]
@@ -59,9 +81,9 @@ def audit_repository(path):
     detected = {
         "readme": _first_existing_file(root, _README_NAMES) is not None,
         "license": any((root / n).is_file() for n in ("LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING")),
-        "contributing": _first_existing_file(root, _CONTRIBUTING_NAMES) is not None,
-        "code_of_conduct": _first_existing_file(root, _CODE_OF_CONDUCT_NAMES) is not None,
-        "security": _first_existing_file(root, _SECURITY_NAMES) is not None,
+        "contributing": _first_existing_file(root, _CONTRIBUTING_NAMES, (".", ".github")) is not None,
+        "code_of_conduct": _first_existing_file(root, _CODE_OF_CONDUCT_NAMES, (".", ".github")) is not None,
+        "security": _first_existing_file(root, _SECURITY_NAMES, (".", ".github")) is not None,
         "tests": _has_tests(root),
         "ci": workflows.is_dir() and any(p.is_file() and p.suffix.lower() in {".yml", ".yaml"} for p in workflows.iterdir()),
         "issue_templates": (root / ".github" / "ISSUE_TEMPLATE.md").is_file() or (issue_dir.is_dir() and any(p.is_file() for p in issue_dir.iterdir())),
