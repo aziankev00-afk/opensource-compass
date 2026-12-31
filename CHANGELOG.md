@@ -4,6 +4,8 @@ All notable project changes are documented here.
 
 ## [0.2.0] - Unreleased
 
+- Detect community health files stored in the `.github` directory.
+- Recognize reStructuredText section headings when checking README run instructions.
 - Detect actual test files instead of treating an empty test directory as a test suite.
 - Detect YAML workflow files instead of treating an empty workflows directory as CI.
 - Recognize common alternate license and pull request template filenames.
