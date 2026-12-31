@@ -97,3 +97,41 @@ def test_markdown_report_lists_findings_and_limitations(tmp_path):
 def test_report_score_is_bounded(tmp_path):
     report = audit_repository(tmp_path)
     assert 0 <= report["score"] <= 100
+
+
+
+def test_restructuredtext_readme_and_community_files_are_detected(tmp_path):
+    make_file(tmp_path, "README.rst", """Demo
+====
+
+Installation
+------------
+
+## Usage
+Run the project locally.
+
+Run tests with pytest.
+
+Example
+-------
+A small demonstration.
+""")
+    for name in ("LICENSE", "CONTRIBUTING.rst", "CODE_OF_CONDUCT.rst", "SECURITY.rst"):
+        make_file(tmp_path, name)
+    report = audit_repository(tmp_path)
+    checks = {item["id"]: item["passed"] for item in report["checks"]}
+    assert checks["readme"] is True
+    assert checks["setup_instructions"] is True
+    assert checks["test_instructions"] is True
+    assert checks["examples"] is True
+    assert checks["contributing"] is True
+    assert checks["code_of_conduct"] is True
+    assert checks["security"] is True
+
+
+def test_markdown_readme_takes_precedence_over_restructuredtext(tmp_path):
+    make_file(tmp_path, "README.md", "# Demo\\n\\n## Usage\\nRun the project.")
+    make_file(tmp_path, "README.rst", "Other README")
+    report = audit_repository(tmp_path)
+    checks = {item["id"]: item["passed"] for item in report["checks"]}
+    assert checks["run_instructions"] is True
